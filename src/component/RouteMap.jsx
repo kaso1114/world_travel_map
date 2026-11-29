@@ -86,62 +86,6 @@ const makeRouteLine = (coordinates, paths = []) => ({
   },
 });
 
-// The drawn line keeps one shape at every zoom: the route as it looks with the
-// whole trip in view, without the small road bends that zooming in reveals.
-// Points closer than this share of the trip's size to the simplified line drop.
-const SMOOTH_SHARE = 0.006;
-const toMeters = ([lng, lat], latScale) => [lng * latScale * 111320, lat * 110540];
-const distanceToSegment = ([x, y], [x1, y1], [x2, y2]) => {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const length = dx * dx + dy * dy;
-  const t = length ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / length)) : 0;
-  return Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
-};
-// Douglas–Peucker on one leg, in meters.
-const simplifyLeg = (points, metric, tolerance) => {
-  if (points.length < 3) return points;
-  const keep = new Array(points.length).fill(false);
-  keep[0] = keep[points.length - 1] = true;
-  const stack = [[0, points.length - 1]];
-  while (stack.length) {
-    const [first, last] = stack.pop();
-    let farthest = -1;
-    let farthestDistance = tolerance;
-    for (let i = first + 1; i < last; i += 1) {
-      const distance = distanceToSegment(metric[i], metric[first], metric[last]);
-      if (distance > farthestDistance) {
-        farthest = i;
-        farthestDistance = distance;
-      }
-    }
-    if (farthest > 0) {
-      keep[farthest] = true;
-      stack.push([first, farthest], [farthest, last]);
-    }
-  }
-  return points.filter((_, i) => keep[i]);
-};
-const smoothRouteLine = (feature) => {
-  const legs = feature.geometry.coordinates;
-  const all = legs.flat();
-  if (all.length < 3) return feature;
-  const lats = all.map(([, lat]) => lat);
-  const latScale = Math.cos((((Math.min(...lats) + Math.max(...lats)) / 2) * Math.PI) / 180);
-  const metric = all.map((point) => toMeters(point, latScale));
-  const xs = metric.map(([x]) => x);
-  const ys = metric.map(([, y]) => y);
-  const size = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const tolerance = Math.max(size * SMOOTH_SHARE, 15);
-  return {
-    ...feature,
-    geometry: {
-      ...feature.geometry,
-      coordinates: legs.map((leg) => simplifyLeg(leg, leg.map((point) => toMeters(point, latScale)), tolerance)),
-    },
-  };
-};
-
 // The route is drawn as a trail of footprints, left and right steps turned to
 // face the way the trip goes, with a darker wave of fresh prints walking
 // forward from stop to stop.
@@ -288,11 +232,11 @@ const PIN_SPREAD_PX = 56;
 const MAX_FOCUS_ZOOM = 18;
 // A clicked STOP tag lands at street level, close enough to read the blocks around it.
 const STOP_FOCUS_ZOOM = 16;
-// A card opened by the travellers' arrival sits this far above the stop,
-// clear of their heads (or this far under it, below their clock, near the
-// map's top).
-const ARRIVAL_CARD_RISE = 76;
-const ARRIVAL_CARD_DROP = 32;
+// A card opened by the travellers' arrival sits just over the stop's pin
+// (they hang below it), or this far under the stop, below them and their
+// clock, near the map's top.
+const ARRIVAL_CARD_RISE = 35;
+const ARRIVAL_CARD_DROP = 100;
 // Cards keep at least this far inside the map's edges.
 const CARD_MARGIN = 8;
 
@@ -447,12 +391,14 @@ const AVATARS = [
   // The girl's picture is drawn smaller inside its frame, so it is shown
   // larger to make the two faces the same size. The boy stands in front, so
   // her hair falls behind him, and on the road she keeps a step behind.
-  { src: boyAvatar, name: "男生", size: 50, offset: [-18, 0], lag: 0, front: true },
-  { src: girlAvatar, name: "女生", size: 62, offset: [21, 0], lag: 4 },
+  { src: boyAvatar, name: "男生", size: 50, offset: [-18, 2], lag: 0, front: true },
+  { src: girlAvatar, name: "女生", size: 62, offset: [21, 2], lag: 4 },
 ];
 // On the trip day they follow the clock; on any other day the day plays
 // through quickly, over and over: an hour of the plan in this many ms.
 const REPLAY_HOUR_MS = 3000;
+// Their clock hangs this far under their spot, below the taller picture.
+const CLOCK_DROP = 66;
 const REPLAY_REST_MS = 2000;
 // In the replay every leg takes at least this long to watch.
 const LEG_PLAY_MS = 3000;
@@ -604,8 +550,9 @@ function placeAt(schedule, minute) {
   return { at: coordinates.at(-1), moving: false, leg: legs.length };
 }
 
-// Pins rise above their point, so the top of a fitted view keeps extra room.
-const FIT_PADDING = { top: 72, right: 48, bottom: 40, left: 48 };
+// Pins rise above their point and the travellers hang below it, so a fitted
+// view keeps room on both sides.
+const FIT_PADDING = { top: 56, right: 48, bottom: 100, left: 48 };
 // While the travellers are on the road the map follows the leg they are on:
 // a short hop fills the map close up, a long drive or flight zooms out to
 // show all of it. Never closer than this.
@@ -650,7 +597,9 @@ function makeAvatarMarker({ src, name, size, offset, front }) {
   image.alt = name;
   image.draggable = false;
   element.append(image);
-  return new maplibregl.Marker({ element, anchor: "bottom", offset });
+  // Hung by the top of their heads from their spot, so at a stop they stand
+  // just under its pin.
+  return new maplibregl.Marker({ element, anchor: "top", offset });
 }
 
 // `home` is where the map starts before any stop is placed: the country of
@@ -768,9 +717,8 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
       map.addSource(ROUTE_SOURCE_ID, {
         type: "geojson",
         data: makeRouteLine([]),
-        // The line arrives already smoothed (smoothRouteLine); this only trims
-        // what is too small to see when zoomed far out.
-        tolerance: 1.2,
+        // The route as it was found, every bend of the road; the travellers
+        // walk these same points, so they stay on the dashes.
       });
       // A soft white band under the route, so the dashes stand out from the
       // busy roads and green of the map.
@@ -875,7 +823,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     if (!map || !mapReady) return;
     const coordinates = stopsRef.current.map(({ town }) => [town.longitude, town.latitude]);
     const routeLine = makeRouteLine(coordinates, pathsRef.current);
-    map.getSource(ROUTE_SOURCE_ID)?.setData(smoothRouteLine(routeLine));
+    map.getSource(ROUTE_SOURCE_ID)?.setData(routeLine);
     const footprints = makeFootprints(routeLine);
     map.getSource(FOOTPRINT_SOURCE_ID)?.setData(footprints);
     // A changed route starts the walk over from the first stop on screen.
@@ -893,14 +841,6 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     const currentStops = stopsRef.current;
     if (!currentStops.length) return undefined;
     const schedule = makeSchedule(currentStops, pathsRef.current);
-    // They walk the very line drawn on the map (smoothed), not the road's
-    // every small bend, so they never weave from side to side of it.
-    const drawnLegs = smoothRouteLine(
-      makeRouteLine(currentStops.map(({ town }) => [town.longitude, town.latitude]), pathsRef.current),
-    ).geometry.coordinates;
-    schedule?.legs.forEach((leg, index) => {
-      if (drawnLegs[index]?.length > 1) leg.points = drawnLegs[index];
-    });
     const first = [currentStops[0].town.longitude, currentStops[0].town.latitude];
     const avatars = AVATARS.map((avatar) => ({
       ...avatar,
@@ -908,7 +848,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     }));
     const clock = document.createElement("div");
     clock.className = "planner-route-clock";
-    const clockMarker = new maplibregl.Marker({ element: clock, anchor: "top", offset: [0, 4] })
+    const clockMarker = new maplibregl.Marker({ element: clock, anchor: "top", offset: [0, CLOCK_DROP] })
       .setLngLat(first);
     if (schedule) clockMarker.addTo(map);
 
@@ -962,7 +902,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     const place = (minuteOf, live) => {
       const lead = placeAt(schedule, minuteOf(0));
       const aside = backInside(map.project(lead.at));
-      clockMarker.setOffset([aside, 4]);
+      clockMarker.setOffset([aside, CLOCK_DROP]);
       avatars.forEach(({ marker, lag, offset }) => {
         const spot = placeAt(schedule, minuteOf(live ? 0 : lag));
         marker.setLngLat(spot.at);

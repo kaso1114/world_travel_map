@@ -236,7 +236,7 @@ const STOP_FOCUS_ZOOM = 16;
 // (they hang below it), or this far under the stop, below them and their
 // clock, near the map's top.
 const ARRIVAL_CARD_RISE = 35;
-const ARRIVAL_CARD_DROP = 100;
+const ARRIVAL_CARD_DROP = 88;
 // Cards keep at least this far inside the map's edges.
 const CARD_MARGIN = 8;
 
@@ -391,14 +391,14 @@ const AVATARS = [
   // The girl's picture is drawn smaller inside its frame, so it is shown
   // larger to make the two faces the same size. The boy stands in front, so
   // her hair falls behind him, and on the road she keeps a step behind.
-  { src: boyAvatar, name: "男生", size: 50, offset: [-18, 2], lag: 0, front: true },
-  { src: girlAvatar, name: "女生", size: 62, offset: [21, 2], lag: 4 },
+  { src: boyAvatar, name: "男生", size: 50, offset: [-18, -7], lag: 0, front: true },
+  { src: girlAvatar, name: "女生", size: 62, offset: [21, -11], lag: 4 },
 ];
 // On the trip day they follow the clock; on any other day the day plays
 // through quickly, over and over: an hour of the plan in this many ms.
 const REPLAY_HOUR_MS = 3000;
 // Their clock hangs this far under their spot, below the taller picture.
-const CLOCK_DROP = 66;
+const CLOCK_DROP = 53;
 const REPLAY_REST_MS = 2000;
 // In the replay every leg takes at least this long to watch.
 const LEG_PLAY_MS = 3000;

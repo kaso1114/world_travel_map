@@ -453,8 +453,6 @@ const AVATARS = [
 // On the trip day they follow the clock; on any other day the day plays
 // through quickly, over and over: an hour of the plan in this many ms.
 const REPLAY_HOUR_MS = 3000;
-// The sideways steps (px) the pair tries, in order, to stand clear of pins.
-const AVATAR_SHIFTS = [0, 30, -30, 55, -60, 70, -80, 95, -105, 125, -135, 160, -170];
 const REPLAY_REST_MS = 2000;
 // In the replay every leg takes at least this long to watch.
 const LEG_PLAY_MS = 3000;
@@ -895,6 +893,14 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     const currentStops = stopsRef.current;
     if (!currentStops.length) return undefined;
     const schedule = makeSchedule(currentStops, pathsRef.current);
+    // They walk the very line drawn on the map (smoothed), not the road's
+    // every small bend, so they never weave from side to side of it.
+    const drawnLegs = smoothRouteLine(
+      makeRouteLine(currentStops.map(({ town }) => [town.longitude, town.latitude]), pathsRef.current),
+    ).geometry.coordinates;
+    schedule?.legs.forEach((leg, index) => {
+      if (drawnLegs[index]?.length > 1) leg.points = drawnLegs[index];
+    });
     const first = [currentStops[0].town.longitude, currentStops[0].town.latitude];
     const avatars = AVATARS.map((avatar) => ({
       ...avatar,
@@ -941,34 +947,9 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
 
     // minuteOf(lag) is the plan's minute for a traveller that many minutes
     // behind the first one.
-    // The pair stands beside the pins, never on one: they step sideways
-    // (right first, then left, a little further each try) to the nearest
-    // place where neither head covers a pin, and glide there.
-    const pinBoxes = () =>
-      markersRef.current.map((pin) => {
-        const { x, y } = map.project(pin.getLngLat()).add(pin.getOffset());
-        return { left: x - 15, right: x + 15, top: y - 36, bottom: y };
-      });
-    const pairBoxes = ({ x, y }, shift) =>
-      AVATARS.map(({ size, offset }) => {
-        // The faces, a little inside each picture's frame.
-        const middle = x + offset[0] + shift;
-        const half = size * 0.38;
-        return { left: middle - half, right: middle + half, top: y - size * 0.9, bottom: y };
-      });
-    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    // Both whole pictures stay inside the map's edges (when their spot is on
-    // the map at all), so a step aside never pushes a head off the map.
-    const insideMap = ({ x }, shift) => {
-      const width = map.getContainer().clientWidth;
-      if (x < 0 || x > width) return true;
-      return AVATARS.every(({ size, offset }) => {
-        const middle = x + offset[0] + shift;
-        return middle - size / 2 >= 4 && middle + size / 2 <= width - 4;
-      });
-    };
-    // The step that keeps them on the map when no clear one does: the
-    // smallest push back in from the edge.
+    // The pair stands right on the route and at each stop under its pin
+    // (the pins are drawn over them); only near the map's left or right edge
+    // are they pushed in just enough to keep both whole pictures on the map.
     const backInside = ({ x }) => {
       const width = map.getContainer().clientWidth;
       if (x < 0 || x > width) return 0;
@@ -978,22 +959,9 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
       if (right > width - 4) return width - 4 - right;
       return 0;
     };
-    const clearShift = (at) => {
-      const here = map.project(at);
-      const pins = pinBoxes();
-      for (const shift of AVATAR_SHIFTS) {
-        if (insideMap(here, shift) && !pairBoxes(here, shift).some((face) => pins.some((pin) => overlaps(face, pin)))) return shift;
-      }
-      return backInside(here);
-    };
-    let aside = 0;
     const place = (minuteOf, live) => {
       const lead = placeAt(schedule, minuteOf(0));
-      const target = clearShift(lead.at);
-      aside = Math.abs(target - aside) < 0.5 ? target : aside + (target - aside) * 0.25;
-      // Gliding over never takes them past the map's edge either.
-      const here = map.project(lead.at);
-      if (!insideMap(here, aside)) aside += backInside({ x: here.x + aside });
+      const aside = backInside(map.project(lead.at));
       clockMarker.setOffset([aside, 4]);
       avatars.forEach(({ marker, lag, offset }) => {
         const spot = placeAt(schedule, minuteOf(live ? 0 : lag));

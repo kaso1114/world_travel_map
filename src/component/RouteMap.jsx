@@ -289,8 +289,10 @@ const MAX_FOCUS_ZOOM = 18;
 // A clicked STOP tag lands at street level, close enough to read the blocks around it.
 const STOP_FOCUS_ZOOM = 16;
 // A card opened by the travellers' arrival sits this far above the stop,
-// clear of their heads and clock (or just under the stop near the map's top).
-const ARRIVAL_CARD_RISE = 128;
+// clear of their heads (or this far under it, below their clock, near the
+// map's top).
+const ARRIVAL_CARD_RISE = 76;
+const ARRIVAL_CARD_DROP = 32;
 // Cards keep at least this far inside the map's edges.
 const CARD_MARGIN = 8;
 
@@ -342,9 +344,10 @@ function makeStopMarker(map, stop, index, coordinate, offset, allCoordinates = [
     .setLngLat(coordinate)
     .setDOMContent(content);
   let pinned = false;
-  // Opened by the travellers' arrival it sits above them and their clock
-  // (`rise` px over the point instead of just over the pin).
+  // Opened by the travellers' arrival it sits above their heads or below
+  // their clock (`rise` / `drop` px from the point instead of the usual).
   let rise = 35;
+  let drop = 10;
   // The card always stays inside the map: above the point when there is room,
   // otherwise below it, and slid sideways or up off the edges. Kept so while
   // the map moves under it.
@@ -356,7 +359,7 @@ function makeStopMarker(map, stop, index, coordinate, offset, allCoordinates = [
     const cardWidth = element.offsetWidth;
     const cardHeight = element.offsetHeight;
     const above = point.y - rise - cardHeight >= CARD_MARGIN;
-    let dy = above ? -rise : 10;
+    let dy = above ? -rise : drop;
     if (!above) dy -= Math.max(point.y + dy + cardHeight - (height - CARD_MARGIN), 0);
     const left = point.x - cardWidth / 2;
     let dx =
@@ -389,6 +392,7 @@ function makeStopMarker(map, stop, index, coordinate, offset, allCoordinates = [
   const show = (above = false) => {
     if (popup.isOpen()) return;
     rise = above ? ARRIVAL_CARD_RISE : 35;
+    drop = above ? ARRIVAL_CARD_DROP : 10;
     popup.setMaxWidth(`${Math.max(map.getContainer().clientWidth - CARD_MARGIN * 2, 140)}px`);
     popup.setOffset([0, -rise]);
     popup.addTo(map);
@@ -898,7 +902,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
     }));
     const clock = document.createElement("div");
     clock.className = "planner-route-clock";
-    const clockMarker = new maplibregl.Marker({ element: clock, anchor: "bottom", offset: [0, -60] })
+    const clockMarker = new maplibregl.Marker({ element: clock, anchor: "top", offset: [0, 4] })
       .setLngLat(first);
     if (schedule) clockMarker.addTo(map);
 
@@ -990,7 +994,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
       // Gliding over never takes them past the map's edge either.
       const here = map.project(lead.at);
       if (!insideMap(here, aside)) aside += backInside({ x: here.x + aside });
-      clockMarker.setOffset([aside, -60]);
+      clockMarker.setOffset([aside, 4]);
       avatars.forEach(({ marker, lag, offset }) => {
         const spot = placeAt(schedule, minuteOf(live ? 0 : lag));
         marker.setLngLat(spot.at);

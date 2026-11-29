@@ -664,6 +664,27 @@ const namedPlaces = [
     ],
   },
   {
+    id: "yamakawa-milk-plant-onuma",
+    name: "山川牧場ミルクプラント",
+    // 地址取自山川牧場官網（七飯町大沼町628番地）；座標取自 JAPAN 47 GO 的店家頁面。
+    latitude: 41.971603,
+    longitude: 140.678476,
+    displayName: "北海道亀田郡七飯町大沼町628（大沼公園附近）",
+    types: ["cafe", "food", "point_of_interest", "establishment"],
+    cuisine: "ソフトクリーム 牛乳 ヨーグルト",
+    aliases: [
+      "山川牧場 Milk Plant 山川牧場ミルクプラント",
+      "山川牧場ミルクプラント",
+      "山川牧場 ミルクプラント",
+      "山川牧場 Milk Plant",
+      "山川牧場Milk Plant",
+      "山川牧場",
+      "山川牧場 大沼",
+      "Yamakawa Milk Plant",
+      "Yamakawa Bokujo Milk Plant",
+    ],
+  },
+  {
     id: "yoshida-shoten-hakodate",
     name: "スープカリー喰堂 吉田商店",
     // 地址取自 Mapple 的店家頁面；座標取自國土地理院地址搜尋（新川町24番1号）。

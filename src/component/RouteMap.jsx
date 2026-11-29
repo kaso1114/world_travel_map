@@ -919,8 +919,12 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
           const cardIndex = spot.moving ? -1 : Math.min(spot.leg, currentStops.length - 1);
           if (cardIndex !== shownCard) {
             markersRef.current[shownCard]?.hideCard?.();
+            markersRef.current[shownCard]?.getElement().classList.remove("is-here");
             shownCard = cardIndex;
             markersRef.current[shownCard]?.showCard?.();
+            // Only the pin of the stop they are at stands in front of them;
+            // every other pin, even one right beside it, stays behind.
+            markersRef.current[shownCard]?.getElement().classList.add("is-here");
           }
         }
       });
@@ -1015,6 +1019,7 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
       container.removeEventListener("click", handOver, true);
       onTravelRef.current?.(null);
       markersRef.current[shownCard]?.hideCard?.();
+      markersRef.current[shownCard]?.getElement().classList.remove("is-here");
       avatars.forEach(({ marker }) => marker.remove());
       clockMarker.remove();
     };

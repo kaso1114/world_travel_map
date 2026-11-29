@@ -1031,7 +1031,9 @@ span.planner-walking-icon { position: relative; display: block; width: 34px; hei
 .planner-confirm-actions .is-danger { border-color: #d9574f; background: #d9574f; color: #fff; }
 .planner-confirm-actions .is-danger:hover { border-color: #bf3f39; background: #bf3f39; }
 
-.planner-route-marker { cursor: pointer; z-index: 6; }
+// Pins sit behind the travellers, except the pin of the stop they are at
+// (.is-here, set in RouteMap.jsx), which stands in front of their heads.
+.planner-route-marker { cursor: pointer; z-index: 2; }
 // A pointed-at pin bounces (on phones a tapped pin would stay "hovered" and
 // bounce for ever, so there only the tapped one bounces, while the
 // travellers are at it: .is-picked).
@@ -1043,11 +1045,10 @@ span.planner-walking-icon { position: relative; display: block; width: 34px; hei
 .planner-route-marker.is-picked .planner-route-pin { animation: planner-pin-bounce .8s ease infinite; }
 .planner-route-pin.is-bouncing { animation: planner-pin-bounce .8s ease; }
 .planner-route-pin.is-bouncing { animation-iteration-count: 3; }
-.planner-route-marker:has(.is-bouncing) { z-index: 8; }
+.planner-route-marker:has(.is-bouncing) { z-index: 3; }
+.planner-route-marker.is-here { z-index: 6; }
 // The two travellers on the route map (RouteMap.jsx): they bob along while
 // on the road between stops, and let clicks through to the pins.
-// Pins stay above the travellers and their clock (a bouncing or
-// pointed-at pin above the other pins too).
 .planner-route-avatar { width: 50px; height: 50px; pointer-events: none; z-index: 4; }
 .planner-route-avatar.is-front { z-index: 5; }
 .planner-route-avatar img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(31, 38, 41, .25)); transform-origin: center bottom; }

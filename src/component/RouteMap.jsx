@@ -638,6 +638,11 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
   const tickRef = useRef(0);
   // Until when the traveller holds the camera (see USER_CAMERA_MS).
   const userCameraRef = useRef(0);
+  // How far the replay has played, for the day's stops and times it was
+  // played with: road routes load one by one after the stops, and each
+  // redraws the replay, which then carries on from here instead of going
+  // back to the first stop.
+  const replayRef = useRef({ key: "", played: 0 });
   const [mapReady, setMapReady] = useState(false);
   const [webglSupported] = useState(() =>
     Boolean(document.createElement("canvas").getContext("webgl2")),
@@ -983,13 +988,16 @@ function RouteMap({ stops, paths = [], label = "行程路線地圖", focus = nul
       };
       // The replay's own clock only runs while it is playing, so pause holds
       // them where they are and play carries on from there.
-      let played = 0;
+      const replayKey = `${stopsKey}#${timesKey}#${date}`;
+      let played = replayRef.current.key === replayKey ? replayRef.current.played : 0;
+      replayRef.current = { key: replayKey, played };
       let lastNow = 0;
       const step = (now) => {
         // A frame long after the last (the tab was in the background) does
         // not jump ahead; a slow device still plays at the right pace.
         if (lastNow && playingRef.current) played += Math.min(now - lastNow, 1000);
         lastNow = now;
+        replayRef.current.played = played;
         const elapsed = Math.min(played % (playMs + REPLAY_REST_MS), playMs);
         place((lag) => minuteAt(elapsed - pace(lag)), false);
         frame = requestAnimationFrame(step);

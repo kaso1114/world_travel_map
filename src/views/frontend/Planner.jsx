@@ -892,6 +892,36 @@ const namedPlaces = [
     ],
   },
   {
+    id: "mega-donki-hakodate",
+    name: "MEGAドン・キホーテ 函館店",
+    // 地址取自 KIRIN 合作店家清單與店內商家頁面（美原1-7-1）；座標取自
+    // OpenStreetMap 的店家位置，和 Fashion Press 的地圖一致。
+    latitude: 41.813309,
+    longitude: 140.756333,
+    displayName: "北海道函館市美原1-7-1（MEGA唐吉訶德 函館店）",
+    types: ["store", "point_of_interest", "establishment"],
+    aliases: [
+      "MEGA唐吉訶德 函館店MEGAドン・キホーテ 函館店",
+      "MEGA唐吉訶德 函館店 MEGAドン・キホーテ 函館店",
+      "MEGAドン・キホーテ 函館店",
+      "MEGAドン・キホーテ函館店",
+      "MEGA ドン・キホーテ 函館店",
+      "MEGAドンキ 函館",
+      "MEGAドンキ函館店",
+      "ドン・キホーテ 函館店",
+      "ドン・キホーテ函館店",
+      "ドンキ 函館",
+      "MEGA唐吉訶德 函館店",
+      "MEGA唐吉訶德函館店",
+      "MEGA唐吉訶德",
+      "唐吉訶德 函館店",
+      "唐吉訶德 函館",
+      "Mega Don Quijote Hakodate",
+      "MEGA Don Quijote Hakodate",
+      "Don Quijote Hakodate",
+    ],
+  },
+  {
     id: "lucky-pierrot-goryokaku-koenmae",
     name: "ラッキーピエロ 五稜郭公園前店",
     // 地址取自 icotto／LIVE JAPAN（五稜郭町30-14，五稜郭塔斜對面）；座標取自國土地理院地址搜尋。

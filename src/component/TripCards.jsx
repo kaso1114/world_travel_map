@@ -76,13 +76,45 @@ async function countryTrips(country) {
   return { codes, names: { ...localNames, ...shared.names } };
 }
 
+// The dates last read for each trip, so a slow or dropped connection (a phone
+// waking up) still shows them instead of 「尚未排定日期」.
+const SUMMARY_CACHE_KEY = "travel-map-trip-summaries";
+const readSummaryCache = () => readJson(SUMMARY_CACHE_KEY, {});
+const writeSummaryCache = (cache) => {
+  try {
+    localStorage.setItem(SUMMARY_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // The dates are read again next time.
+  }
+};
+
+// A trip whose plan could not be read is read again this many times.
+const RETRY_LIMIT = 3;
+const RETRY_MS = 4000;
+
 function useTripSummaries() {
   const { user, syncCode, tripNames, syncVersion } = useAuth();
   const [summaries, setSummaries] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const cloud = Boolean(user && isFirebaseConfigured);
+
+  // A plan that could not be read is tried again when the page comes back.
+  useEffect(() => {
+    const retry = () => {
+      if (document.visibilityState === "visible") setAttempt((count) => count + 1);
+    };
+    document.addEventListener("visibilitychange", retry);
+    window.addEventListener("online", retry);
+    return () => {
+      document.removeEventListener("visibilitychange", retry);
+      window.removeEventListener("online", retry);
+    };
+  }, []);
 
   useEffect(() => {
     let live = true;
+    let timer;
+    const cache = readSummaryCache();
     const load = cloud
       ? Promise.all(
           globeCountries.map(async ({ id: country }) => {
@@ -93,9 +125,13 @@ function useTripSummaries() {
                   const data = await loadPlannerCloud(await spaceIdFor(country, code));
                   // Another country's untouched starter trip is not listed.
                   if (country !== "japan" && !hasPlan(data?.days)) return null;
-                  return { code, country, name: names[code] || code, ...summarise(data?.days) };
+                  const summary = summarise(data?.days);
+                  cache[`${country}:${code}`] = summary;
+                  return { code, country, name: names[code] || code, ...summary };
                 } catch {
-                  return country === "japan" ? { code, country, name: names[code] || code, ...summarise([]), failed: true } : null;
+                  const saved = cache[`${country}:${code}`];
+                  if (country !== "japan" && !saved) return null;
+                  return { code, country, name: names[code] || code, ...summarise([]), ...saved, failed: true };
                 }
               }),
             );
@@ -103,14 +139,27 @@ function useTripSummaries() {
         ).then((found) => found.flat().filter(Boolean))
       : Promise.resolve([{ code: syncCode, country: "japan", name: tripNames[syncCode] || syncCode, ...summarise(readLocalDays()) }]);
     load.then((result) => {
-      if (live) setSummaries(result);
+      if (!live) return;
+      if (cloud) writeSummaryCache(cache);
+      // Keep what an earlier read found for a trip that failed this time.
+      setSummaries((previous) =>
+        result.map((trip) => {
+          if (!trip.failed) return trip;
+          const earlier = previous?.find((other) => other.code === trip.code && other.country === trip.country && !other.failed);
+          return earlier ?? trip;
+        }),
+      );
+      if (result.some((trip) => trip.failed) && attempt < RETRY_LIMIT) {
+        timer = window.setTimeout(() => setAttempt((count) => count + 1), RETRY_MS);
+      }
     });
     return () => {
       live = false;
+      window.clearTimeout(timer);
     };
     // syncVersion: reload after a trip is added, switched or renamed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cloud, syncVersion]);
+  }, [cloud, syncVersion, attempt]);
 
   return summaries;
 }

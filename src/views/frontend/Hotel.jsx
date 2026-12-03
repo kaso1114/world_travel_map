@@ -87,9 +87,15 @@ const dayAfter = (dateString) => {
   ].join("-");
 };
 
-// Two lodgings within this many metres are the same hotel.
+// Two lodgings are the same hotel when one's name holds the other's and they
+// stand within this many metres. Neighbouring hotels (笑 函館屋 and 海と灯 in
+// 湯の川) are close but named differently, so they stay apart.
 const SAME_SPOT_METRES = 300;
+const plainName = (name) => (name ?? "").normalize("NFKC").toLowerCase().replace(/[\s・·/／()（）]/gu, "");
 const isSameSpot = (first, second) => {
+  const firstName = plainName(first.name);
+  const secondName = plainName(second.name);
+  if (!firstName || !secondName || !(firstName.includes(secondName) || secondName.includes(firstName))) return false;
   if (![first.latitude, first.longitude, second.latitude, second.longitude].every(Number.isFinite)) return false;
   const north = (second.latitude - first.latitude) * 111320;
   const east = (second.longitude - first.longitude) * 111320 * Math.cos((first.latitude * Math.PI) / 180);

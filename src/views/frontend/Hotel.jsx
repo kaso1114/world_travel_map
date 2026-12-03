@@ -87,6 +87,21 @@ const dayAfter = (dateString) => {
   ].join("-");
 };
 
+// Two lodgings within this many metres are the same hotel.
+const SAME_SPOT_METRES = 300;
+const isSameSpot = (first, second) => {
+  if (![first.latitude, first.longitude, second.latitude, second.longitude].every(Number.isFinite)) return false;
+  const north = (second.latitude - first.latitude) * 111320;
+  const east = (second.longitude - first.longitude) * 111320 * Math.cos((first.latitude * Math.PI) / 180);
+  return Math.hypot(north, east) <= SAME_SPOT_METRES;
+};
+
+const mostCommon = (values) => {
+  const counts = new Map();
+  values.filter(Boolean).forEach((value) => counts.set(value, (counts.get(value) ?? 0) + 1));
+  return [...counts].sort((first, second) => second[1] - first[1])[0]?.[0];
+};
+
 // A lodging's nights in date order, each run of nights in a row followed by
 // its 退房 the morning after.
 const stayRows = (entries) => {
@@ -156,6 +171,8 @@ function loadLodgings(days) {
       name: item.location.name,
       displayName: item.location.displayName ?? item.location.name,
       website: item.location.website ?? "",
+      latitude: item.location.latitude,
+      longitude: item.location.longitude,
       stayDate: day.date ?? "",
       stayDayLabel: day.label ?? "",
       stayDayId: day.id ?? "",
@@ -237,12 +254,17 @@ function Hotel() {
   );
   const groupedLodgings = [...versionLodgings.reduce((groups, lodging) => {
     const key = lodging.id || `${lodging.name}::${lodging.displayName}`;
-    const group = groups.get(key) ?? {
+    // The same hotel found by different searches (a known place one night,
+    // Google the next) has different ids but stands in the same spot.
+    const group = groups.get(key) ??
+      [...groups.values()].find((other) => isSameSpot(other, lodging)) ?? {
       ...lodging,
+      ids: [],
       stayDates: [],
       stayVersions: [],
       stayEntries: [],
     };
+    group.ids.push(lodging.id);
     group.stayDates.push(lodging.stayDate);
     group.stayVersions.push({
       key: `${lodging.stayDayId}:${lodging.stayVersionId ?? "version-1"}`,
@@ -259,7 +281,12 @@ function Hotel() {
     });
     groups.set(key, group);
     return groups;
-  }, new Map()).values()].sort((first, second) => {
+  }, new Map()).values()]
+    .filter((group, index, all) => all.indexOf(group) === index)
+    // The group goes by the id most of its nights use, which its saved price
+    // and stay notes are kept under.
+    .map((group) => ({ ...group, id: mostCommon(group.ids) ?? group.id }))
+    .sort((first, second) => {
     const firstDate = first.stayDates.filter(Boolean).sort()[0] ?? "9999-12-31";
     const secondDate = second.stayDates.filter(Boolean).sort()[0] ?? "9999-12-31";
     return firstDate.localeCompare(secondDate);
@@ -302,8 +329,8 @@ function Hotel() {
           {groupedLodgings.map((lodging) => (
             <li
               key={lodging.id || `${lodging.name}-${lodging.displayName}`}
-              ref={selectedLodgingId === lodging.id ? setSelectedLodgingElement : null}
-              className={selectedLodgingId === lodging.id ? "hotel-list-item-selected" : undefined}
+              ref={lodging.ids.includes(selectedLodgingId) ? setSelectedLodgingElement : null}
+              className={lodging.ids.includes(selectedLodgingId) ? "hotel-list-item-selected" : undefined}
             >
               <div>
                 <strong>{lodging.name}</strong>

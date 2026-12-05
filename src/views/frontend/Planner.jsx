@@ -745,6 +745,28 @@ const namedPlaces = [
     ],
   },
   {
+    id: "makkari-river-park-parking",
+    name: "真狩川河川公園駐車場",
+    // 公園（OpenStreetMap「真狩河川敷公園」，真狩村真狩）東側緊鄰的停車場；
+    // 座標取自 OpenStreetMap 的停車場位置，道の駅 真狩フラワーセンター往北約 300 公尺。
+    latitude: 42.765551,
+    longitude: 140.803034,
+    displayName: "北海道虻田郡真狩村真狩（真狩川河川公園 駐車場）",
+    types: ["parking", "point_of_interest", "establishment"],
+    aliases: [
+      "真狩川河川公園駐車場",
+      "真狩川河川公園 駐車場",
+      "真狩川河川公園",
+      "真狩河川公園",
+      "真狩河川公園駐車場",
+      "真狩河川敷公園",
+      "真狩河川敷公園駐車場",
+      "真狩川 河川公園",
+      "Makkari River Park",
+      "Makkari River Park Parking",
+    ],
+  },
+  {
     id: "onuma-park-south-parking",
     name: "大沼公園 南駐車場",
     // Mapcode 86 815 504*56（使用者提供）。

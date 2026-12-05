@@ -745,6 +745,29 @@ const namedPlaces = [
     ],
   },
   {
+    id: "yakumo-panorama-road-birch",
+    name: "パノラマロード（白樺並木）",
+    // 八雲町噴火湾パノラマパーク北側、往国道5号的南北向道路上的白樺並木。
+    // 位置依使用者提供的 Google Maps 截圖：在公園北側停車場（OpenStreetMap）
+    // 東南方約 100 公尺、パノラマパーク標記北方約 170 公尺。
+    latitude: 42.2315,
+    longitude: 140.3098,
+    displayName: "北海道二海郡八雲町（噴火湾パノラマパーク北側）",
+    types: ["tourist_attraction", "point_of_interest", "establishment"],
+    aliases: [
+      "パノラマロード（白樺並木）",
+      "パノラマロード(白樺並木)",
+      "パノラマロード 白樺並木",
+      "パノラマロード白樺並木",
+      "パノラマロード",
+      "白樺並木",
+      "八雲 パノラマロード",
+      "八雲 白樺並木",
+      "噴火湾パノラマパーク 白樺並木",
+      "Panorama Road",
+    ],
+  },
+  {
     id: "makkari-river-park-parking",
     name: "真狩川河川公園駐車場",
     // 公園（OpenStreetMap「真狩河川敷公園」，真狩村真狩）東側緊鄰的停車場；
